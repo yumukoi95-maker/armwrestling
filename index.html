@@ -1,0 +1,1507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>IRON GRIP — 2P Arm Wrestling Arcade</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Arcade / Sports Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Chakra+Petch:ital,wght@0,600;0,700;1,700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --p1-color: #00d2ff;
+            --p1-glow: rgba(0, 210, 255, 0.65);
+            --p2-color: #ff2a85;
+            --p2-glow: rgba(255, 42, 133, 0.65);
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #070913;
+            color: #ffffff;
+            font-family: 'Chakra Petch', 'Inter', sans-serif;
+            overflow: hidden;
+            touch-action: manipulation;
+        }
+
+        .font-arcade {
+            font-family: 'Black Ops One', 'Chakra Petch', sans-serif;
+            letter-spacing: 0.04em;
+        }
+
+        /* Neon Text & Box Glows */
+        .glow-p1 {
+            text-shadow: 0 0 12px var(--p1-glow), 0 0 28px rgba(0, 102, 255, 0.5);
+        }
+        .glow-p2 {
+            text-shadow: 0 0 12px var(--p2-glow), 0 0 28px rgba(217, 0, 255, 0.5);
+        }
+        .box-glow-p1 {
+            box-shadow: 0 0 24px rgba(0, 210, 255, 0.28), inset 0 0 16px rgba(0, 210, 255, 0.12);
+        }
+        .box-glow-p2 {
+            box-shadow: 0 0 24px rgba(255, 42, 133, 0.28), inset 0 0 16px rgba(255, 42, 133, 0.12);
+        }
+
+        /* Arcade Button Press Effect */
+        .arcade-btn {
+            transition: transform 0.08s ease, box-shadow 0.12s ease, filter 0.12s ease;
+        }
+        .arcade-btn:active, .arcade-btn.pressed {
+            transform: scale(0.92) translateY(3px);
+            filter: brightness(1.3);
+        }
+
+        /* PlayStation X Button Style */
+        .ps-x-btn {
+            background: radial-gradient(circle at 35% 30%, #2a334d, #111625 70%);
+            border: 3px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 8px 0 #090c15, 0 12px 24px rgba(0, 0, 0, 0.65);
+        }
+        .ps-x-btn-p1 {
+            border-color: #00d2ff;
+            box-shadow: 0 6px 0 #005b82, 0 0 25px rgba(0, 210, 255, 0.45);
+        }
+        .ps-x-btn-p2 {
+            border-color: #ff2a85;
+            box-shadow: 0 6px 0 #8a0c44, 0 0 25px rgba(255, 42, 133, 0.45);
+        }
+
+        /* Countdown Pop Animation */
+        @keyframes popIn {
+            0% { transform: scale(2.2); opacity: 0; }
+            40% { transform: scale(0.95); opacity: 1; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        /* Subtle Scanline Overlay */
+        .scanlines {
+            background: linear-gradient(
+                to bottom,
+                rgba(255,255,255,0),
+                rgba(255,255,255,0) 50%,
+                rgba(0,0,0,0.12) 50%,
+                rgba(0,0,0,0.12)
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+        }
+
+        /* Input Styling */
+        input[type="text"] {
+            user-select: text;
+            -webkit-user-select: text;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen overflow-hidden relative bg-[#070913]">
+
+    <!-- MAIN FULLSCREEN CANVAS -->
+    <canvas id="gameCanvas" class="absolute inset-0 z-0"></canvas>
+
+    <!-- SUBTLE ARCADE SCANLINES -->
+    <div class="scanlines absolute inset-0 z-10 opacity-30"></div>
+
+    <!-- TOP-RIGHT AUDIO MUTE TOGGLE (Always Accessible) -->
+    <button id="muteBtn" class="arcade-btn fixed top-3 right-3 z-50 flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-900/80 border border-slate-700/80 hover:border-slate-500 text-xs sm:text-sm font-bold text-slate-200 backdrop-blur-md">
+        <span id="muteIcon">🔊</span>
+        <span class="hidden sm:inline" id="muteLabel">SFX ON</span>
+    </button>
+
+    <!-- ========================================================= -->
+    <!-- 1. VERSUS SETUP SCREEN                                    -->
+    <!-- ========================================================= -->
+    <div id="setupScreen" class="absolute inset-0 z-30 flex flex-col items-center justify-center p-4 sm:p-6 bg-slate-950/75 backdrop-blur-sm overflow-y-auto">
+        <!-- Title Header -->
+        <div class="text-center mb-4 sm:mb-6">
+            <div class="inline-block px-3 py-1 mb-2 rounded-full bg-gradient-to-r from-cyan-500/20 via-purple-500/20 to-pink-500/20 border border-white/15 text-[11px] sm:text-xs font-bold tracking-widest uppercase text-slate-300">
+                2P Local Arcade • PS5 DualSense Ready
+            </div>
+            <h1 class="font-arcade text-4xl sm:text-6xl md:text-7xl tracking-wider bg-gradient-to-r from-cyan-400 via-white to-pink-500 bg-clip-text text-transparent drop-shadow-[0_4px_20px_rgba(0,0,0,0.9)]">
+                IRON GRIP
+            </h1>
+            <p class="text-slate-300 text-xs sm:text-sm md:text-base font-semibold tracking-wide mt-1">
+                BOY VS GIRL • SMASH THE <span class="text-cyan-300 font-extrabold">✕</span> BUTTON TO PIN YOUR RIVAL!
+            </p>
+        </div>
+
+        <!-- Versus Cards Grid -->
+        <div class="w-full max-w-4xl grid grid-cols-1 md:grid-cols-11 gap-4 items-center mb-5">
+            <!-- PLAYER 1: BOY -->
+            <div class="md:col-span-5 rounded-2xl p-4 sm:p-5 bg-slate-900/85 border-2 border-cyan-400/70 box-glow-p1 relative overflow-hidden">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="px-2.5 py-0.5 rounded-lg bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 text-xs font-extrabold tracking-widest">PLAYER 1 • BOY</span>
+                    <span id="p1PadStatus" class="flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                        <span class="w-2 h-2 rounded-full bg-slate-500"></span> No Controller
+                    </span>
+                </div>
+                <label class="block text-xs uppercase tracking-wider text-cyan-200/80 font-bold mb-1.5" for="p1NameInput">Fighter Name</label>
+                <input id="p1NameInput" type="text" maxlength="14" value="KAI" placeholder="Enter Boy Name..."
+                    class="w-full px-4 py-3 rounded-xl bg-slate-950/90 border-2 border-cyan-500/50 focus:border-cyan-300 focus:outline-none text-white font-extrabold text-lg sm:text-xl tracking-wider uppercase placeholder-slate-600 transition" />
+                <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] sm:text-xs text-slate-300">
+                    <span class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-700">🎮 PS5 Pad 1: <strong class="text-cyan-300">✕</strong></span>
+                    <span class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-700">⌨️ Key: <strong class="text-cyan-300">A</strong> / <strong class="text-cyan-300">Space</strong></span>
+                </div>
+            </div>
+
+            <!-- VS BADGE -->
+            <div class="md:col-span-1 flex items-center justify-center py-1">
+                <div class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-gradient-to-br from-cyan-500 via-purple-600 to-pink-500 flex items-center justify-center shadow-[0_0_25px_rgba(168,85,247,0.6)] border-2 border-white/40">
+                    <span class="font-arcade text-xl sm:text-2xl text-white italic">VS</span>
+                </div>
+            </div>
+
+            <!-- PLAYER 2: GIRL -->
+            <div class="md:col-span-5 rounded-2xl p-4 sm:p-5 bg-slate-900/85 border-2 border-pink-500/70 box-glow-p2 relative overflow-hidden">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="px-2.5 py-0.5 rounded-lg bg-pink-500/20 border border-pink-400/50 text-pink-300 text-xs font-extrabold tracking-widest">PLAYER 2 • GIRL</span>
+                    <span id="p2PadStatus" class="flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700">
+                        <span class="w-2 h-2 rounded-full bg-slate-500"></span> No Controller
+                    </span>
+                </div>
+                <label class="block text-xs uppercase tracking-wider text-pink-200/80 font-bold mb-1.5" for="p2NameInput">Fighter Name</label>
+                <input id="p2NameInput" type="text" maxlength="14" value="MIKA" placeholder="Enter Girl Name..."
+                    class="w-full px-4 py-3 rounded-xl bg-slate-950/90 border-2 border-pink-500/50 focus:border-pink-300 focus:outline-none text-white font-extrabold text-lg sm:text-xl tracking-wider uppercase placeholder-slate-600 transition" />
+                <div class="mt-3 flex flex-wrap items-center gap-2 text-[11px] sm:text-xs text-slate-300">
+                    <span class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-700">🎮 PS5 Pad 2: <strong class="text-pink-300">✕</strong></span>
+                    <span class="px-2 py-1 rounded-lg bg-slate-800/90 border border-slate-700">⌨️ Key: <strong class="text-pink-300">L</strong> / <strong class="text-pink-300">Enter</strong></span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Match Format & Start Controls -->
+        <div class="flex flex-col sm:flex-row items-center gap-3 sm:gap-4 w-full max-w-xl justify-center">
+            <!-- Match Format Toggle -->
+            <div class="flex p-1 rounded-xl bg-slate-900/90 border border-slate-700">
+                <button id="mode1Btn" class="px-4 py-2.5 rounded-lg text-xs sm:text-sm font-extrabold tracking-wider transition bg-slate-800 text-slate-400 hover:text-white">
+                    1 ROUND
+                </button>
+                <button id="mode3Btn" class="px-4 py-2.5 rounded-lg text-xs sm:text-sm font-extrabold tracking-wider transition bg-gradient-to-r from-cyan-500 to-pink-500 text-white shadow-lg">
+                    BEST OF 3
+                </button>
+            </div>
+
+            <!-- Start Fight Button -->
+            <button id="startMatchBtn" class="arcade-btn w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-pink-500 text-white font-arcade text-xl sm:text-2xl tracking-widest shadow-[0_0_30px_rgba(0,210,255,0.45)] border-2 border-white/30 hover:brightness-110">
+                START MATCH!
+            </button>
+        </div>
+
+        <p class="mt-3 text-[11px] sm:text-xs text-slate-400 text-center">
+            Tip: Connect 2 PS5 DualSense controllers via Bluetooth/USB and press any button to wake them up! Touch &amp; Mouse buttons are also active in-game.
+        </p>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 2. IN-GAME HUD (TOP BAR + TOUCH SMASH BUTTONS)            -->
+    <!-- ========================================================= -->
+    <div id="gameHud" class="hidden absolute inset-0 z-20 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
+        <!-- TOP VERSUS HUD -->
+        <div class="w-full max-w-5xl mx-auto">
+            <div class="grid grid-cols-12 items-center gap-2 sm:gap-4 bg-slate-950/75 border border-white/15 rounded-2xl p-2.5 sm:p-3.5 backdrop-blur-md shadow-2xl">
+                <!-- P1 Info -->
+                <div class="col-span-4 flex flex-col items-start">
+                    <div class="flex items-center gap-2 w-full">
+                        <span id="hudP1Name" class="font-arcade text-base sm:text-2xl text-cyan-300 glow-p1 truncate">KAI</span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-1">
+                        <div id="hudP1Pips" class="flex gap-1.5"></div>
+                        <span class="text-[10px] sm:text-xs font-bold text-cyan-200/80 bg-cyan-950/80 border border-cyan-500/40 px-2 py-0.5 rounded-md">
+                            <span id="hudP1Sps">0.0</span>/s
+                        </span>
+                    </div>
+                </div>
+
+                <!-- Center Tug-of-War Power Gauge -->
+                <div class="col-span-4 flex flex-col items-center">
+                    <div id="roundBadge" class="text-[10px] sm:text-xs font-extrabold tracking-widest uppercase text-amber-300 mb-1">
+                        ROUND 1
+                    </div>
+                    <div class="w-full h-4 sm:h-5 rounded-full bg-slate-900 border-2 border-white/20 overflow-hidden relative shadow-inner">
+                        <!-- Center Divider -->
+                        <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-white/70 z-10 -translate-x-1/2"></div>
+                        <!-- P1 Fill (Left to Center/Right) -->
+                        <div id="gaugeBar" class="h-full transition-all duration-75" style="width: 50%; background: linear-gradient(90deg, #0066ff, #00d2ff);"></div>
+                        <!-- Pink Right Background -->
+                        <div class="absolute inset-0 -z-10" style="background: linear-gradient(90deg, #ff2a85, #b300ff);"></div>
+                    </div>
+                    <div class="flex justify-between w-full text-[9px] sm:text-[10px] font-bold text-slate-400 mt-0.5 px-1">
+                        <span class="text-pink-400">PIN BOY</span>
+                        <span class="text-cyan-400">PIN GIRL</span>
+                    </div>
+                </div>
+
+                <!-- P2 Info -->
+                <div class="col-span-4 flex flex-col items-end">
+                    <div class="flex items-center justify-end gap-2 w-full">
+                        <span id="hudP2Name" class="font-arcade text-base sm:text-2xl text-pink-400 glow-p2 truncate">MIKA</span>
+                    </div>
+                    <div class="flex items-center gap-2 mt-1">
+                        <span class="text-[10px] sm:text-xs font-bold text-pink-200/80 bg-pink-950/80 border border-pink-500/40 px-2 py-0.5 rounded-md">
+                            <span id="hudP2Sps">0.0</span>/s
+                        </span>
+                        <div id="hudP2Pips" class="flex gap-1.5"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- CENTER COUNTDOWN / PINNED BANNER -->
+        <div id="centerBanner" class="hidden flex-col items-center justify-center text-center my-auto">
+            <div id="bannerText" class="font-arcade text-6xl sm:text-8xl md:text-9xl text-white drop-shadow-[0_6px_30px_rgba(0,0,0,0.95)] animate-pop">
+                3
+            </div>
+            <div id="bannerSub" class="text-sm sm:text-xl font-extrabold tracking-widest uppercase text-amber-300 mt-1 drop-shadow">
+                GET READY!
+            </div>
+        </div>
+
+        <!-- BOTTOM TOUCH / MOUSE SMASH BUTTONS -->
+        <div class="w-full max-w-5xl mx-auto flex items-end justify-between gap-4 pb-1 sm:pb-2 pointer-events-auto">
+            <!-- P1 SMASH X -->
+            <button id="p1SmashBtn" class="arcade-btn ps-x-btn ps-x-btn-p1 w-24 h-24 sm:w-28 sm:h-28 rounded-full flex flex-col items-center justify-center text-cyan-300">
+                <span class="text-3xl sm:text-4xl font-black leading-none">✕</span>
+                <span class="text-[10px] sm:text-xs font-extrabold tracking-widest mt-1 text-white">SMASH</span>
+                <span class="text-[9px] text-cyan-200/70 font-bold">KEY: A</span>
+            </button>
+
+            <!-- Quit to Setup Mini Button -->
+            <button id="backToSetupBtn" class="arcade-btn mb-2 px-3 py-1.5 rounded-xl bg-slate-900/75 border border-slate-700/80 text-[11px] font-bold text-slate-300 hover:text-white backdrop-blur-sm">
+                MENU
+            </button>
+
+            <!-- P2 SMASH X -->
+            <button id="p2SmashBtn" class="arcade-btn ps-x-btn ps-x-btn-p2 w-24 h-24 sm:w-28 sm:h-28 rounded-full flex flex-col items-center justify-center text-pink-400">
+                <span class="text-3xl sm:text-4xl font-black leading-none">✕</span>
+                <span class="text-[10px] sm:text-xs font-extrabold tracking-widest mt-1 text-white">SMASH</span>
+                <span class="text-[9px] text-pink-200/70 font-bold">KEY: L</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 3. VICTORY SCREEN OVERLAY                                 -->
+    <!-- ========================================================= -->
+    <div id="victoryScreen" class="hidden absolute inset-0 z-40 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+        <div id="victoryCard" class="w-full max-w-lg rounded-3xl p-6 sm:p-8 bg-slate-900/95 border-2 border-cyan-400 text-center shadow-2xl">
+            <div class="text-xs font-extrabold tracking-widest uppercase text-amber-300 mb-1">MATCH CHAMPION</div>
+            <h2 id="winnerNameTitle" class="font-arcade text-4xl sm:text-6xl text-white mb-1 drop-shadow-lg">KAI WINS!</h2>
+            <p id="winnerSubtitle" class="text-sm sm:text-base font-bold text-slate-300 mb-5">FINAL SCORE: 2 - 0</p>
+
+            <!-- Match Stats -->
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="rounded-2xl p-3 bg-slate-950/80 border border-cyan-500/40">
+                    <div id="statP1Name" class="text-xs font-extrabold text-cyan-300 truncate mb-1">KAI</div>
+                    <div class="text-2xl font-arcade text-white"><span id="statP1Peak">0.0</span><span class="text-xs font-sans text-slate-400"> /s</span></div>
+                    <div class="text-[11px] text-slate-400">Peak Speed • <span id="statP1Total">0</span> Smashes</div>
+                </div>
+                <div class="rounded-2xl p-3 bg-slate-950/80 border border-pink-500/40">
+                    <div id="statP2Name" class="text-xs font-extrabold text-pink-400 truncate mb-1">MIKA</div>
+                    <div class="text-2xl font-arcade text-white"><span id="statP2Peak">0.0</span><span class="text-xs font-sans text-slate-400"> /s</span></div>
+                    <div class="text-[11px] text-slate-400">Peak Speed • <span id="statP2Total">0</span> Smashes</div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button id="rematchBtn" class="arcade-btn flex-1 py-3.5 px-6 rounded-2xl bg-gradient-to-r from-cyan-500 to-pink-500 text-white font-arcade text-xl tracking-wider border border-white/30 shadow-lg">
+                    REMATCH (✕)
+                </button>
+                <button id="changeNamesBtn" class="arcade-btn py-3.5 px-5 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-extrabold text-sm tracking-wider border border-slate-600">
+                    CHANGE NAMES
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        // =====================================================================
+        // 1. SYNTHESIZED WEB AUDIO ENGINE (Zero External Audio Files)
+        // =====================================================================
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.muted = false;
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume().catch(() => {});
+                }
+            }
+
+            toggleMute() {
+                this.muted = !this.muted;
+                return this.muted;
+            }
+
+            // Countdown beep (high pitch on GO!)
+            playCountdown(isGo = false) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = isGo ? 'sawtooth' : 'triangle';
+                osc.frequency.setValueAtTime(isGo ? 880 : 440, now);
+                if (isGo) osc.frequency.exponentialRampToValueAtTime(1320, now + 0.18);
+
+                gain.gain.setValueAtTime(0.22, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + (isGo ? 0.35 : 0.18));
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + (isGo ? 0.36 : 0.2));
+            }
+
+            // Punchy smash clash hit
+            playSmash(player) {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+
+                // Slight pitch distinction between P1 (Boy) and P2 (Girl)
+                const baseFreq = player === 1 ? 155 : 210;
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(baseFreq + Math.random() * 45, now);
+                osc.frequency.exponentialRampToValueAtTime(55, now + 0.08);
+
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            // Massive table-slam bass boom on PIN!
+            playPinSlam() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const now = this.ctx.currentTime;
+                // Sub bass drop
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(140, now);
+                osc.frequency.exponentialRampToValueAtTime(28, now + 0.45);
+
+                gain.gain.setValueAtTime(0.55, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + 0.52);
+
+                // Impact noise burst
+                const bufferSize = this.ctx.sampleRate * 0.25;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.25));
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const nGain = this.ctx.createGain();
+                nGain.gain.setValueAtTime(0.35, now);
+                nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.25);
+                noise.connect(nGain);
+                nGain.connect(this.ctx.destination);
+                noise.start(now);
+            }
+
+            // Victory arcade fanfare
+            playVictory() {
+                if (this.muted) return;
+                this.init();
+                if (!this.ctx) return;
+
+                const notes = [523.25, 659.25, 783.99, 1046.5];
+                const now = this.ctx.currentTime;
+                notes.forEach((freq, idx) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sawtooth';
+                    const start = now + idx * 0.11;
+                    const dur = idx === notes.length - 1 ? 0.55 : 0.14;
+                    osc.frequency.setValueAtTime(freq, start);
+                    gain.gain.setValueAtTime(0.14, start);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+                    osc.connect(gain);
+                    gain.connect(this.ctx.destination);
+                    osc.start(start);
+                    osc.stop(start + dur + 0.02);
+                });
+            }
+        }
+
+        const sfx = new SoundEngine();
+
+        // =====================================================================
+        // 2. DOM ELEMENTS & GAME STATE
+        // =====================================================================
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Screens & UI
+        const setupScreen = document.getElementById('setupScreen');
+        const gameHud = document.getElementById('gameHud');
+        const victoryScreen = document.getElementById('victoryScreen');
+        const victoryCard = document.getElementById('victoryCard');
+
+        const p1NameInput = document.getElementById('p1NameInput');
+        const p2NameInput = document.getElementById('p2NameInput');
+        const p1PadStatus = document.getElementById('p1PadStatus');
+        const p2PadStatus = document.getElementById('p2PadStatus');
+
+        const mode1Btn = document.getElementById('mode1Btn');
+        const mode3Btn = document.getElementById('mode3Btn');
+        const startMatchBtn = document.getElementById('startMatchBtn');
+
+        const hudP1Name = document.getElementById('hudP1Name');
+        const hudP2Name = document.getElementById('hudP2Name');
+        const hudP1Pips = document.getElementById('hudP1Pips');
+        const hudP2Pips = document.getElementById('hudP2Pips');
+        const hudP1Sps = document.getElementById('hudP1Sps');
+        const hudP2Sps = document.getElementById('hudP2Sps');
+        const roundBadge = document.getElementById('roundBadge');
+        const gaugeBar = document.getElementById('gaugeBar');
+
+        const centerBanner = document.getElementById('centerBanner');
+        const bannerText = document.getElementById('bannerText');
+        const bannerSub = document.getElementById('bannerSub');
+
+        const p1SmashBtn = document.getElementById('p1SmashBtn');
+        const p2SmashBtn = document.getElementById('p2SmashBtn');
+        const backToSetupBtn = document.getElementById('backToSetupBtn');
+
+        const winnerNameTitle = document.getElementById('winnerNameTitle');
+        const winnerSubtitle = document.getElementById('winnerSubtitle');
+        const statP1Name = document.getElementById('statP1Name');
+        const statP2Name = document.getElementById('statP2Name');
+        const statP1Peak = document.getElementById('statP1Peak');
+        const statP2Peak = document.getElementById('statP2Peak');
+        const statP1Total = document.getElementById('statP1Total');
+        const statP2Total = document.getElementById('statP2Total');
+        const rematchBtn = document.getElementById('rematchBtn');
+        const changeNamesBtn = document.getElementById('changeNamesBtn');
+
+        const muteBtn = document.getElementById('muteBtn');
+        const muteIcon = document.getElementById('muteIcon');
+        const muteLabel = document.getElementById('muteLabel');
+
+        // Game State Object
+        const state = {
+            phase: 'SETUP', // 'SETUP' | 'COUNTDOWN' | 'PLAYING' | 'PINNED' | 'VICTORY'
+            bestOf: 3,      // 1 or 3
+            winsNeeded: 2,
+            round: 1,
+            p1Name: 'KAI',
+            p2Name: 'MIKA',
+            p1Wins: 0,
+            p2Wins: 0,
+
+            // Arm Physics: -85 deg (Girl pins Boy) to +85 deg (Boy pins Girl)
+            armAngle: 0,
+            armVel: 0,
+            pinLimit: 85,
+
+            // Juice & Effects
+            shake: 0,
+            slowMoTimer: 0,
+            victoryCooldown: 0,
+            countdownTimer: 0,
+            countdownStep: 3,
+            p1Strain: 0,
+            p2Strain: 0,
+
+            // SPS (Smashes Per Second) tracking
+            p1Timestamps: [],
+            p2Timestamps: [],
+            p1PeakSps: 0,
+            p2PeakSps: 0,
+            p1TotalSmashes: 0,
+            p2TotalSmashes: 0,
+
+            // Particles & Dust
+            particles: [],
+            shockwaves: [],
+            dust: [],
+            time: 0
+        };
+
+        // Gamepad edge-detection tracking
+        const prevPadButtons = [false, false];
+        const prevKeyDown = {};
+
+        // =====================================================================
+        // 3. CANVAS RESIZE & INITIAL PARTICLES
+        // =====================================================================
+        let width = window.innerWidth;
+        let height = window.innerHeight;
+
+        function resizeCanvas() {
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            width = window.innerWidth;
+            height = window.innerHeight;
+            canvas.width = Math.floor(width * dpr);
+            canvas.height = Math.floor(height * dpr);
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        // Ambient stadium dust motes
+        for (let i = 0; i < 45; i++) {
+            state.dust.push({
+                x: Math.random() * width,
+                y: Math.random() * height,
+                r: 1 + Math.random() * 2.2,
+                vx: (Math.random() - 0.5) * 14,
+                vy: -6 - Math.random() * 14,
+                alpha: 0.15 + Math.random() * 0.45
+            });
+        }
+
+        // =====================================================================
+        // 4. PS5 DUALSENSE CONTROLLER & HAPTICS
+        // =====================================================================
+        function triggerRumble(padIndex, duration = 60, weak = 0.4, strong = 0.6) {
+            try {
+                const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+                const pad = pads[padIndex];
+                if (pad && pad.vibrationActuator && typeof pad.vibrationActuator.playEffect === 'function') {
+                    pad.vibrationActuator.playEffect('dual-rumble', {
+                        startDelay: 0,
+                        duration,
+                        weakMagnitude: weak,
+                        strongMagnitude: strong
+                    }).catch(() => {});
+                }
+            } catch (_) {
+                // Ignore unsupported browsers
+            }
+        }
+
+        function updateGamepadStatusUI(pads) {
+            const p1Connected = Boolean(pads[0]);
+            const p2Connected = Boolean(pads[1]);
+
+            if (p1Connected) {
+                p1PadStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> P1 Controller Connected`;
+                p1PadStatus.className = 'flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-500/60';
+            } else {
+                p1PadStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500"></span> No Controller`;
+                p1PadStatus.className = 'flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+            }
+
+            if (p2Connected) {
+                p2PadStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> P2 Controller Connected`;
+                p2PadStatus.className = 'flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-950/90 text-emerald-300 border border-emerald-500/60';
+            } else {
+                p2PadStatus.innerHTML = `<span class="w-2 h-2 rounded-full bg-slate-500"></span> No Controller`;
+                p2PadStatus.className = 'flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-400 border border-slate-700';
+            }
+        }
+
+        function pollGamepads() {
+            const rawPads = navigator.getGamepads ? navigator.getGamepads() : [];
+            const activePads = [];
+            for (let i = 0; i < rawPads.length; i++) {
+                if (rawPads[i]) activePads.push(rawPads[i]);
+            }
+
+            if (state.phase === 'SETUP') {
+                updateGamepadStatusUI(activePads);
+            }
+
+            // Controller 0 -> Player 1 (Boy), Controller 1 -> Player 2 (Girl)
+            for (let idx = 0; idx < 2; idx++) {
+                const pad = activePads[idx];
+                // PS5 DualSense X button is standard Gamepad button index 0
+                const xPressed = pad && pad.buttons[0] && pad.buttons[0].pressed;
+
+                // Rising-edge detection: must release & press again (no holding!)
+                if (xPressed && !prevPadButtons[idx]) {
+                    if (state.phase === 'PLAYING') {
+                        registerSmash(idx === 0 ? 1 : 2, pad.index);
+                    } else if (state.phase === 'VICTORY' && state.victoryCooldown <= 0) {
+                        startMatch();
+                    }
+                }
+                prevPadButtons[idx] = Boolean(xPressed);
+            }
+        }
+
+        // =====================================================================
+        // 5. CORE SMASH & MATCH LOGIC
+        // =====================================================================
+        function registerSmash(player, padIndex = -1) {
+            if (state.phase !== 'PLAYING') return;
+
+            const now = performance.now();
+            // Impulse force toward opponent's pin pad
+            // Player 1 (Boy) pushes positive (+), Player 2 (Girl) pushes negative (-)
+            const smashPower = 26;
+            if (player === 1) {
+                state.armVel += smashPower;
+                state.p1Strain = 1.0;
+                state.p1TotalSmashes++;
+                state.p1Timestamps.push(now);
+                flashButton(p1SmashBtn);
+            } else {
+                state.armVel -= smashPower;
+                state.p2Strain = 1.0;
+                state.p2TotalSmashes++;
+                state.p2Timestamps.push(now);
+                flashButton(p2SmashBtn);
+            }
+
+            // Audio & Haptic Feedback
+            sfx.playSmash(player);
+            if (padIndex >= 0) {
+                triggerRumble(padIndex, 45, 0.35, 0.55);
+            } else {
+                triggerRumble(player === 1 ? 0 : 1, 45, 0.35, 0.55);
+            }
+
+            // Visual Juice: Clash Sparks & Shockwave at locked hands
+            const handPos = getLockedHandPosition();
+            spawnClashSparks(handPos.x, handPos.y, player === 1 ? '#00d2ff' : '#ff2a85', 8);
+            state.shockwaves.push({
+                x: handPos.x,
+                y: handPos.y,
+                r: 8,
+                maxR: 65 + Math.random() * 25,
+                alpha: 0.85,
+                color: player === 1 ? '#00d2ff' : '#ff2a85'
+            });
+
+            // Occasional flying sweat droplet
+            if (Math.random() < 0.45) {
+                const sweatX = player === 1 ? width * 0.32 : width * 0.68;
+                const sweatY = height * 0.42;
+                state.particles.push({
+                    x: sweatX + (Math.random() - 0.5) * 30,
+                    y: sweatY + (Math.random() - 0.5) * 20,
+                    vx: (player === 1 ? -1 : 1) * (60 + Math.random() * 90),
+                    vy: -90 - Math.random() * 90,
+                    r: 3 + Math.random() * 2.5,
+                    life: 0.6,
+                    maxLife: 0.6,
+                    color: '#a5f3fc',
+                    gravity: 420
+                });
+            }
+
+            state.shake = Math.min(state.shake + 3.2, 16);
+        }
+
+        function flashButton(btn) {
+            btn.classList.add('pressed');
+            clearTimeout(btn._flashTimeout);
+            btn._flashTimeout = setTimeout(() => btn.classList.remove('pressed'), 75);
+        }
+
+        function spawnClashSparks(x, y, color, count) {
+            for (let i = 0; i < count; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = 90 + Math.random() * 260;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    r: 2 + Math.random() * 3.5,
+                    life: 0.25 + Math.random() * 0.25,
+                    maxLife: 0.5,
+                    color: i % 3 === 0 ? '#ffffff' : color,
+                    gravity: 200
+                });
+            }
+        }
+
+        function spawnConfetti(x, y, color) {
+            const palette = [color, '#ffffff', '#fbbf24', '#38bdf8', '#f472b6'];
+            for (let i = 0; i < 65; i++) {
+                const ang = -Math.PI * Math.random();
+                const spd = 160 + Math.random() * 440;
+                state.particles.push({
+                    x, y,
+                    vx: Math.cos(ang) * spd + (Math.random() - 0.5) * 180,
+                    vy: Math.sin(ang) * spd - 80,
+                    r: 4 + Math.random() * 5,
+                    life: 1.4 + Math.random() * 1.1,
+                    maxLife: 2.5,
+                    color: palette[i % palette.length],
+                    gravity: 340
+                });
+            }
+        }
+
+        function renderScorePips() {
+            const makePips = (wins, colorClass) => {
+                let html = '';
+                for (let i = 0; i < state.winsNeeded; i++) {
+                    const filled = i < wins;
+                    html += `<span class="w-3.5 h-3.5 rounded-full border-2 ${filled ? colorClass + ' shadow-[0_0_10px_currentColor]' : 'border-slate-600 bg-slate-900'}"></span>`;
+                }
+                return html;
+            };
+            hudP1Pips.innerHTML = makePips(state.p1Wins, 'border-cyan-300 bg-cyan-400 text-cyan-400');
+            hudP2Pips.innerHTML = makePips(state.p2Wins, 'border-pink-300 bg-pink-500 text-pink-500');
+        }
+
+        function showBanner(text, sub, colorClass = 'text-white') {
+            centerBanner.classList.remove('hidden');
+            centerBanner.classList.add('flex');
+            bannerText.className = `font-arcade text-6xl sm:text-8xl md:text-9xl drop-shadow-[0_6px_30px_rgba(0,0,0,0.95)] animate-pop ${colorClass}`;
+            bannerText.textContent = text;
+            bannerSub.textContent = sub;
+            // Re-trigger animation
+            void bannerText.offsetWidth;
+        }
+
+        function hideBanner() {
+            centerBanner.classList.add('hidden');
+            centerBanner.classList.remove('flex');
+        }
+
+        function startMatch() {
+            sfx.init();
+            state.p1Name = (p1NameInput.value.trim() || 'BOY').toUpperCase();
+            state.p2Name = (p2NameInput.value.trim() || 'GIRL').toUpperCase();
+            state.winsNeeded = state.bestOf === 3 ? 2 : 1;
+            state.round = 1;
+            state.p1Wins = 0;
+            state.p2Wins = 0;
+            state.p1PeakSps = 0;
+            state.p2PeakSps = 0;
+            state.p1TotalSmashes = 0;
+            state.p2TotalSmashes = 0;
+
+            hudP1Name.textContent = state.p1Name;
+            hudP2Name.textContent = state.p2Name;
+            renderScorePips();
+
+            setupScreen.classList.add('hidden');
+            victoryScreen.classList.add('hidden');
+            gameHud.classList.remove('hidden');
+
+            startRound();
+        }
+
+        function startRound() {
+            state.phase = 'COUNTDOWN';
+            state.armAngle = 0;
+            state.armVel = 0;
+            state.p1Timestamps = [];
+            state.p2Timestamps = [];
+            state.countdownStep = 3;
+            state.countdownTimer = 0.85;
+            roundBadge.textContent = state.bestOf === 1 ? 'FINAL ROUND' : `ROUND ${state.round}`;
+            showBanner('3', 'LOCK HANDS — GET READY!', 'text-white');
+            sfx.playCountdown(false);
+        }
+
+        function handlePin(winner) {
+            state.phase = 'PINNED';
+            state.slowMoTimer = 1.9;
+            state.shake = 26;
+
+            sfx.playPinSlam();
+            triggerRumble(0, 380, 0.9, 1.0);
+            triggerRumble(1, 380, 0.9, 1.0);
+
+            const handPos = getLockedHandPosition();
+            const winColor = winner === 1 ? '#00d2ff' : '#ff2a85';
+            spawnClashSparks(handPos.x, handPos.y, winColor, 35);
+            spawnConfetti(handPos.x, handPos.y, winColor);
+
+            if (winner === 1) {
+                state.p1Wins++;
+                showBanner('PINNED!', `${state.p1Name} TAKES THE ROUND!`, 'text-cyan-300 glow-p1');
+            } else {
+                state.p2Wins++;
+                showBanner('PINNED!', `${state.p2Name} TAKES THE ROUND!`, 'text-pink-400 glow-p2');
+            }
+            renderScorePips();
+        }
+
+        function showVictoryScreen() {
+            state.phase = 'VICTORY';
+            state.victoryCooldown = 1.0; // Prevent accidental instant rematch from post-pin mashing
+            hideBanner();
+            sfx.playVictory();
+
+            const p1Won = state.p1Wins > state.p2Wins;
+            const winName = p1Won ? state.p1Name : state.p2Name;
+            winnerNameTitle.textContent = `${winName} WINS!`;
+            winnerNameTitle.className = `font-arcade text-4xl sm:text-6xl mb-1 drop-shadow-lg ${p1Won ? 'text-cyan-300 glow-p1' : 'text-pink-400 glow-p2'}`;
+            victoryCard.className = `w-full max-w-lg rounded-3xl p-6 sm:p-8 bg-slate-900/95 border-2 text-center shadow-2xl ${p1Won ? 'border-cyan-400 box-glow-p1' : 'border-pink-500 box-glow-p2'}`;
+
+            winnerSubtitle.textContent = `FINAL SCORE: ${state.p1Wins} - ${state.p2Wins}`;
+            statP1Name.textContent = state.p1Name;
+            statP2Name.textContent = state.p2Name;
+            statP1Peak.textContent = state.p1PeakSps.toFixed(1);
+            statP2Peak.textContent = state.p2PeakSps.toFixed(1);
+            statP1Total.textContent = state.p1TotalSmashes;
+            statP2Total.textContent = state.p2TotalSmashes;
+
+            victoryScreen.classList.remove('hidden');
+        }
+
+        // =====================================================================
+        // 6. UI & INPUT EVENT LISTENERS
+        // =====================================================================
+        mode1Btn.addEventListener('click', () => {
+            state.bestOf = 1;
+            mode1Btn.className = 'px-4 py-2.5 rounded-lg text-xs sm:text-sm font-extrabold tracking-wider transition bg-gradient-to-r from-cyan-500 to-pink-500 text-white shadow-lg';
+            mode3Btn.className = 'px-4 py-2.5 rounded-lg text-xs sm:text-sm font-extrabold tracking-wider transition bg-slate-800 text-slate-400 hover:text-white';
+        });
+
+        mode3Btn.addEventListener('click', () => {
+            state.bestOf = 3;
+            mode3Btn.className = 'px-4 py-2.5 rounded-lg text-xs sm:text-sm font-extrabold tracking-wider transition bg-gradient-to-r from-cyan-500 to-pink-500 text-white shadow-lg';
+            mode1Btn.className = 'px-4 py-2.5 rounded-lg text-xs sm:text-sm font-extrabold tracking-wider transition bg-slate-800 text-slate-400 hover:text-white';
+        });
+
+        startMatchBtn.addEventListener('click', startMatch);
+        rematchBtn.addEventListener('click', startMatch);
+
+        function returnToSetup() {
+            state.phase = 'SETUP';
+            hideBanner();
+            gameHud.classList.add('hidden');
+            victoryScreen.classList.add('hidden');
+            setupScreen.classList.remove('hidden');
+        }
+
+        changeNamesBtn.addEventListener('click', returnToSetup);
+        backToSetupBtn.addEventListener('click', returnToSetup);
+
+        muteBtn.addEventListener('click', () => {
+            const muted = sfx.toggleMute();
+            muteIcon.textContent = muted ? '🔇' : '🔊';
+            muteLabel.textContent = muted ? 'MUTED' : 'SFX ON';
+        });
+
+        // Touch & Mouse Smash Buttons (PointerDown for instant zero-latency response)
+        p1SmashBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            registerSmash(1);
+        });
+        p2SmashBtn.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            registerSmash(2);
+        });
+
+        // Keyboard Fallbacks (Rising-edge only, no key-repeat cheating)
+        window.addEventListener('keydown', (e) => {
+            if (e.repeat) return;
+            if (state.phase === 'PLAYING') {
+                if (e.code === 'KeyA' || e.code === 'Space') {
+                    e.preventDefault();
+                    if (!prevKeyDown[e.code]) registerSmash(1);
+                    prevKeyDown[e.code] = true;
+                } else if (e.code === 'KeyL' || e.code === 'Enter') {
+                    e.preventDefault();
+                    if (!prevKeyDown[e.code]) registerSmash(2);
+                    prevKeyDown[e.code] = true;
+                }
+            }
+        });
+        window.addEventListener('keyup', (e) => {
+            prevKeyDown[e.code] = false;
+        });
+
+        // =====================================================================
+        // 7. UPDATE LOOP (PHYSICS, TIMERS, SPS)
+        // =====================================================================
+        function update(dt) {
+            state.time += dt;
+            pollGamepads();
+
+            // Decay camera shake & strain
+            state.shake = Math.max(0, state.shake - dt * 38);
+            state.p1Strain = Math.max(0, state.p1Strain - dt * 3.5);
+            state.p2Strain = Math.max(0, state.p2Strain - dt * 3.5);
+
+            // Update Countdown
+            if (state.phase === 'COUNTDOWN') {
+                state.countdownTimer -= dt;
+                if (state.countdownTimer <= 0) {
+                    state.countdownStep--;
+                    if (state.countdownStep > 0) {
+                        state.countdownTimer = 0.85;
+                        showBanner(String(state.countdownStep), 'FINGERS ON ✕!', 'text-white');
+                        sfx.playCountdown(false);
+                    } else if (state.countdownStep === 0) {
+                        state.phase = 'PLAYING';
+                        showBanner('SMASH ✕!', 'GO! GO! GO!', 'text-amber-300');
+                        sfx.playCountdown(true);
+                        setTimeout(() => {
+                            if (state.phase === 'PLAYING') hideBanner();
+                        }, 650);
+                    }
+                }
+            }
+
+            // Update Arm Physics during active play
+            if (state.phase === 'PLAYING') {
+                // Damping / muscular resistance
+                state.armVel *= Math.pow(0.06, dt);
+                // Subtle center tension so neutral feels heavy
+                state.armAngle += state.armVel * dt;
+
+                // Tension shake increases as arm nears either pin pad
+                const dangerRatio = Math.abs(state.armAngle) / state.pinLimit;
+                if (dangerRatio > 0.65) {
+                    state.shake = Math.max(state.shake, (dangerRatio - 0.65) * 14);
+                }
+
+                // Update Tug-of-War Gauge (0% = Girl pins Boy, 100% = Boy pins Girl)
+                const pct = ((state.armAngle + state.pinLimit) / (state.pinLimit * 2)) * 100;
+                gaugeBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+
+                // Update live SPS (rolling 1-second window)
+                const now = performance.now();
+                state.p1Timestamps = state.p1Timestamps.filter(t => now - t <= 1000);
+                state.p2Timestamps = state.p2Timestamps.filter(t => now - t <= 1000);
+                const p1Sps = state.p1Timestamps.length;
+                const p2Sps = state.p2Timestamps.length;
+                if (p1Sps > state.p1PeakSps) state.p1PeakSps = p1Sps;
+                if (p2Sps > state.p2PeakSps) state.p2PeakSps = p2Sps;
+                hudP1Sps.textContent = p1Sps.toFixed(1);
+                hudP2Sps.textContent = p2Sps.toFixed(1);
+
+                // Check for Pin!
+                if (state.armAngle >= state.pinLimit) {
+                    state.armAngle = state.pinLimit;
+                    handlePin(1);
+                } else if (state.armAngle <= -state.pinLimit) {
+                    state.armAngle = -state.pinLimit;
+                    handlePin(2);
+                }
+            }
+
+            // Update Slow-Mo Pin Celebration
+            if (state.phase === 'PINNED') {
+                state.slowMoTimer -= dt;
+                if (state.slowMoTimer <= 0) {
+                    if (state.p1Wins >= state.winsNeeded || state.p2Wins >= state.winsNeeded) {
+                        showVictoryScreen();
+                    } else {
+                        state.round++;
+                        startRound();
+                    }
+                }
+            }
+
+            if (state.phase === 'VICTORY' && state.victoryCooldown > 0) {
+                state.victoryCooldown -= dt;
+            }
+
+            // Update Particles
+            const pDt = state.phase === 'PINNED' ? dt * 0.45 : dt;
+            for (let i = state.particles.length - 1; i >= 0; i--) {
+                const p = state.particles[i];
+                p.life -= pDt;
+                if (p.life <= 0) {
+                    state.particles.splice(i, 1);
+                    continue;
+                }
+                p.vy += (p.gravity || 0) * pDt;
+                p.x += p.vx * pDt;
+                p.y += p.vy * pDt;
+            }
+
+            // Update Shockwaves
+            for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+                const s = state.shockwaves[i];
+                s.r += 260 * pDt;
+                s.alpha -= 2.4 * pDt;
+                if (s.alpha <= 0) state.shockwaves.splice(i, 1);
+            }
+
+            // Update Ambient Dust
+            for (const d of state.dust) {
+                d.x += d.vx * dt;
+                d.y += d.vy * dt;
+                if (d.y < -10) { d.y = height + 10; d.x = Math.random() * width; }
+                if (d.x < -10) d.x = width + 10;
+                if (d.x > width + 10) d.x = -10;
+            }
+        }
+
+        // =====================================================================
+        // 8. AAA CANVAS RENDERING (ARENA, FIGHTERS, ARMS, FX)
+        // =====================================================================
+        function getArenaMetrics() {
+            const cx = width * 0.5;
+            const tableY = height * 0.72;
+            const scale = Math.min(width / 1000, height / 680, 1.25);
+            const armLen = 148 * scale;
+            const pivotY = tableY - 22 * scale;
+            return { cx, tableY, scale, armLen, pivotY };
+        }
+
+        function getLockedHandPosition() {
+            const { cx, armLen, pivotY } = getArenaMetrics();
+            const rad = (state.armAngle * Math.PI) / 180;
+            return {
+                x: cx + Math.sin(rad) * armLen,
+                y: pivotY - Math.cos(rad) * armLen
+            };
+        }
+
+        function drawArenaBackground(cx, tableY, scale) {
+            // Deep Stadium Gradient
+            const bg = ctx.createRadialGradient(cx, height * 0.35, 30, cx, height * 0.5, Math.max(width, height) * 0.8);
+            bg.addColorStop(0, '#161f3d');
+            bg.addColorStop(0.55, '#0b1024');
+            bg.addColorStop(1, '#050711');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, width, height);
+
+            // Sweeping Volumetric Spotlights (Blue Left, Pink Right)
+            const sweep1 = Math.sin(state.time * 0.9) * 0.14;
+            const sweep2 = Math.cos(state.time * 0.85) * 0.14;
+
+            ctx.save();
+            ctx.globalCompositeOperation = 'screen';
+
+            // Left Cyan Spotlight
+            ctx.beginPath();
+            ctx.moveTo(width * 0.15, -20);
+            ctx.lineTo(cx - 180 * scale + sweep1 * width, height);
+            ctx.lineTo(cx + 80 * scale + sweep1 * width, height);
+            ctx.closePath();
+            const grad1 = ctx.createLinearGradient(0, 0, 0, height);
+            grad1.addColorStop(0, 'rgba(0, 210, 255, 0.24)');
+            grad1.addColorStop(1, 'rgba(0, 210, 255, 0.0)');
+            ctx.fillStyle = grad1;
+            ctx.fill();
+
+            // Right Magenta Spotlight
+            ctx.beginPath();
+            ctx.moveTo(width * 0.85, -20);
+            ctx.lineTo(cx - 80 * scale + sweep2 * width, height);
+            ctx.lineTo(cx + 180 * scale + sweep2 * width, height);
+            ctx.closePath();
+            const grad2 = ctx.createLinearGradient(0, 0, 0, height);
+            grad2.addColorStop(0, 'rgba(255, 42, 133, 0.24)');
+            grad2.addColorStop(1, 'rgba(255, 42, 133, 0.0)');
+            ctx.fillStyle = grad2;
+            ctx.fill();
+            ctx.restore();
+
+            // Cheering Crowd Silhouettes
+            ctx.fillStyle = '#070b18';
+            const crowdBaseY = tableY + 15 * scale;
+            const count = Math.ceil(width / (34 * scale)) + 2;
+            for (let i = 0; i < count; i++) {
+                const bx = i * 34 * scale;
+                const bounce = Math.abs(Math.sin(state.time * 4.5 + i * 1.7)) * (state.phase === 'PLAYING' ? 7 : 2.5) * scale;
+                ctx.beginPath();
+                ctx.arc(bx, crowdBaseY - 45 * scale - bounce, 14 * scale, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.ellipse(bx, crowdBaseY - 12 * scale - bounce * 0.5, 22 * scale, 28 * scale, 0, Math.PI, 0);
+                ctx.fill();
+            }
+
+            // Ambient Dust Motes
+            for (const d of state.dust) {
+                ctx.fillStyle = `rgba(200, 230, 255, ${d.alpha})`;
+                ctx.beginPath();
+                ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function drawFighter(isBoy, cx, tableY, scale, handPos) {
+            const dir = isBoy ? -1 : 1; // Boy on left (-1), Girl on right (+1)
+            const strain = isBoy ? state.p1Strain : state.p2Strain;
+            const losing = isBoy ? (state.armAngle < -35) : (state.armAngle > 35);
+            const winning = isBoy ? (state.armAngle > 35) : (state.armAngle < -35);
+
+            // Body leans slightly with the arm angle & shakes with strain
+            const lean = (state.armAngle / 85) * 16 * scale;
+            const jitterX = (Math.random() - 0.5) * strain * 5;
+            const jitterY = (Math.random() - 0.5) * strain * 5;
+
+            const shoulderX = cx + dir * 185 * scale + lean * 0.4 + jitterX;
+            const shoulderY = tableY - 110 * scale + jitterY;
+            const headX = shoulderX - dir * 18 * scale + lean * 0.3;
+            const headY = shoulderY - 82 * scale;
+
+            ctx.save();
+
+            // Fighter Aura Glow
+            const auraColor = isBoy ? 'rgba(0, 210, 255, 0.22)' : 'rgba(255, 42, 133, 0.22)';
+            const aura = ctx.createRadialGradient(shoulderX, shoulderY, 10, shoulderX, shoulderY, 160 * scale);
+            aura.addColorStop(0, auraColor);
+            aura.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = aura;
+            ctx.beginPath();
+            ctx.arc(shoulderX, shoulderY, 160 * scale, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Torso / Athletic Jersey
+            ctx.fillStyle = isBoy ? '#0f294a' : '#4a0f33';
+            ctx.strokeStyle = isBoy ? '#00d2ff' : '#ff2a85';
+            ctx.lineWidth = 3 * scale;
+            ctx.beginPath();
+            ctx.moveTo(shoulderX - dir * 55 * scale, tableY + 20 * scale);
+            ctx.lineTo(shoulderX - dir * 35 * scale, shoulderY - 15 * scale);
+            ctx.lineTo(shoulderX + dir * 50 * scale, shoulderY + 10 * scale);
+            ctx.lineTo(shoulderX + dir * 42 * scale, tableY + 20 * scale);
+            ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Neck
+            ctx.fillStyle = isBoy ? '#f1c29b' : '#f7d1b5';
+            ctx.fillRect(headX - 14 * scale, headY + 28 * scale, 28 * scale, 28 * scale);
+
+            // Girl's Dynamic Ponytail (behind head)
+            if (!isBoy) {
+                ctx.fillStyle = '#2d1238';
+                ctx.beginPath();
+                ctx.moveTo(headX + 34 * scale, headY - 12 * scale);
+                ctx.quadraticCurveTo(headX + 95 * scale, headY - 20 * scale + Math.sin(state.time * 8) * 6, headX + 86 * scale, headY + 42 * scale);
+                ctx.quadraticCurveTo(headX + 52 * scale, headY + 25 * scale, headX + 26 * scale, headY + 8 * scale);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // Head
+            ctx.fillStyle = isBoy ? '#f5cba7' : '#fae0cc';
+            ctx.beginPath();
+            ctx.arc(headX, headY, 44 * scale, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Hair
+            ctx.fillStyle = isBoy ? '#101829' : '#2d1238';
+            ctx.beginPath();
+            if (isBoy) {
+                // Spiky Anime Boy Hair
+                ctx.arc(headX, headY - 6 * scale, 45 * scale, Math.PI * 0.95, Math.PI * 2.08);
+                ctx.lineTo(headX + 32 * scale, headY - 48 * scale);
+                ctx.lineTo(headX + 10 * scale, headY - 58 * scale);
+                ctx.lineTo(headX - 14 * scale, headY - 64 * scale);
+                ctx.lineTo(headX - 38 * scale, headY - 48 * scale);
+                ctx.lineTo(headX - 52 * scale, headY - 22 * scale);
+            } else {
+                // Stylish Girl Hair + Bangs
+                ctx.arc(headX, headY - 6 * scale, 46 * scale, Math.PI * 0.9, Math.PI * 2.1);
+                ctx.lineTo(headX + 46 * scale, headY + 14 * scale);
+                ctx.lineTo(headX + 26 * scale, headY - 18 * scale);
+                ctx.lineTo(headX - 36 * scale, headY - 14 * scale);
+            }
+            ctx.closePath();
+            ctx.fill();
+
+            // Headband
+            ctx.strokeStyle = isBoy ? '#00d2ff' : '#ff2a85';
+            ctx.lineWidth = 6 * scale;
+            ctx.beginPath();
+            ctx.arc(headX, headY - 4 * scale, 44 * scale, Math.PI * 1.12, Math.PI * 1.88);
+            ctx.stroke();
+
+            // Facial Features (Facing Center)
+            const faceDir = -dir; // Boy looks right (+1), Girl looks left (-1)
+            const eyeX = headX + faceDir * 16 * scale;
+            const eyeY = headY - 2 * scale;
+
+            // Eye
+            ctx.fillStyle = '#0f172a';
+            if (losing) {
+                // Shocked wide eye
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.arc(eyeX, eyeY, 8 * scale, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(eyeX + faceDir * 2 * scale, eyeY, 3.5 * scale, 0, Math.PI * 2);
+                ctx.fill();
+            } else {
+                // Determined arcade eye
+                ctx.beginPath();
+                ctx.ellipse(eyeX, eyeY, 6 * scale, 4.5 * scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Eyebrow (angled fiercely)
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 3.5 * scale;
+            ctx.beginPath();
+            ctx.moveTo(eyeX - faceDir * 10 * scale, eyeY - 11 * scale);
+            ctx.lineTo(eyeX + faceDir * 10 * scale, eyeY - 5 * scale);
+            ctx.stroke();
+
+            // Mouth (Gritting teeth when straining, confident smirk when winning, open gasp when losing)
+            const mouthX = headX + faceDir * 16 * scale;
+            const mouthY = headY + 19 * scale;
+            if (losing) {
+                ctx.fillStyle = '#7f1d1d';
+                ctx.beginPath();
+                ctx.ellipse(mouthX, mouthY, 8 * scale, 6 * scale, 0, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (strain > 0.25 || state.phase === 'PLAYING') {
+                // Gritting teeth
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 2 * scale;
+                ctx.fillRect(mouthX - 9 * scale, mouthY - 4 * scale, 18 * scale, 8 * scale);
+                ctx.strokeRect(mouthX - 9 * scale, mouthY - 4 * scale, 18 * scale, 8 * scale);
+            } else if (winning) {
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 3 * scale;
+                ctx.beginPath();
+                ctx.arc(mouthX, mouthY - 4 * scale, 8 * scale, 0.1 * Math.PI, 0.85 * Math.PI);
+                ctx.stroke();
+            } else {
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 3 * scale;
+                ctx.beginPath();
+                ctx.moveTo(mouthX - 7 * scale, mouthY);
+                ctx.lineTo(mouthX + 7 * scale, mouthY);
+                ctx.stroke();
+            }
+
+            // Upper Arm (Shoulder -> Center Elbow Pad)
+            const elbowX = cx + dir * 10 * scale;
+            const elbowY = tableY - 22 * scale;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            // Arm outline
+            ctx.strokeStyle = isBoy ? '#00d2ff' : '#ff2a85';
+            ctx.lineWidth = (36 + strain * 4) * scale;
+            ctx.beginPath();
+            ctx.moveTo(shoulderX, shoulderY + 10 * scale);
+            ctx.lineTo(elbowX, elbowY);
+            ctx.stroke();
+
+            // Skin upper arm
+            ctx.strokeStyle = isBoy ? '#f1c29b' : '#f7d1b5';
+            ctx.lineWidth = (30 + strain * 4) * scale;
+            ctx.beginPath();
+            ctx.moveTo(shoulderX, shoulderY + 10 * scale);
+            ctx.lineTo(elbowX, elbowY);
+            ctx.stroke();
+
+            // Forearm (Elbow Pad -> Locked Hands)
+            ctx.strokeStyle = isBoy ? '#00d2ff' : '#ff2a85';
+            ctx.lineWidth = 30 * scale;
+            ctx.beginPath();
+            ctx.moveTo(elbowX, elbowY);
+            ctx.lineTo(handPos.x, handPos.y);
+            ctx.stroke();
+
+            ctx.strokeStyle = isBoy ? '#f5cba7' : '#fae0cc';
+            ctx.lineWidth = 24 * scale;
+            ctx.beginPath();
+            ctx.moveTo(elbowX, elbowY);
+            ctx.lineTo(handPos.x, handPos.y);
+            ctx.stroke();
+
+            // Wristband
+            const wbX = elbowX + (handPos.x - elbowX) * 0.78;
+            const wbY = elbowY + (handPos.y - elbowY) * 0.78;
+            ctx.fillStyle = isBoy ? '#00d2ff' : '#ff2a85';
+            ctx.beginPath();
+            ctx.arc(wbX, wbY, 14 * scale, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawTableAndLockedHands(cx, tableY, scale, handPos) {
+            ctx.save();
+
+            // Arm Wrestling Table Top
+            const tableW = 540 * scale;
+            const tableH = 26 * scale;
+            const tx = cx - tableW / 2;
+
+            // Table Pedestal
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(cx - 55 * scale, tableY + tableH, 110 * scale, height - tableY);
+
+            // Table Surface
+            const tGrad = ctx.createLinearGradient(tx, tableY, tx + tableW, tableY);
+            tGrad.addColorStop(0, '#0c2340');
+            tGrad.addColorStop(0.5, '#1e293b');
+            tGrad.addColorStop(1, '#3b0d2c');
+            ctx.fillStyle = tGrad;
+            ctx.strokeStyle = 'rgba(255,255,255,0.28)';
+            ctx.lineWidth = 3 * scale;
+            ctx.beginPath();
+            ctx.roundRect(tx, tableY, tableW, tableH, 10 * scale);
+            ctx.fill();
+            ctx.stroke();
+
+            // Left Pin Pad (Girl wins if Boy's hand slams here)
+            const leftPadGlow = state.armAngle < -50 ? 1 : 0.35;
+            ctx.fillStyle = `rgba(255, 42, 133, ${leftPadGlow})`;
+            ctx.beginPath();
+            ctx.roundRect(cx - 195 * scale, tableY - 14 * scale, 72 * scale, 16 * scale, 6 * scale);
+            ctx.fill();
+
+            // Right Pin Pad (Boy wins if Girl's hand slams here)
+            const rightPadGlow = state.armAngle > 50 ? 1 : 0.35;
+            ctx.fillStyle = `rgba(0, 210, 255, ${rightPadGlow})`;
+            ctx.beginPath();
+            ctx.roundRect(cx + 123 * scale, tableY - 14 * scale, 72 * scale, 16 * scale, 6 * scale);
+            ctx.fill();
+
+            // Center Elbow Pad
+            ctx.fillStyle = '#334155';
+            ctx.strokeStyle = '#94a3b8';
+            ctx.lineWidth = 2 * scale;
+            ctx.beginPath();
+            ctx.roundRect(cx - 38 * scale, tableY - 16 * scale, 76 * scale, 18 * scale, 8 * scale);
+            ctx.fill();
+            ctx.stroke();
+
+            // Locked Hands Clash Core
+            const clashGlow = ctx.createRadialGradient(handPos.x, handPos.y, 4, handPos.x, handPos.y, 44 * scale);
+            clashGlow.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+            clashGlow.addColorStop(0.45, state.armAngle >= 0 ? 'rgba(0, 210, 255, 0.5)' : 'rgba(255, 42, 133, 0.5)');
+            clashGlow.addColorStop(1, 'rgba(0,0,0,0)');
+            ctx.fillStyle = clashGlow;
+            ctx.beginPath();
+            ctx.arc(handPos.x, handPos.y, 44 * scale, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Clenched Hands Shape
+            ctx.fillStyle = '#f3c6a5';
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 3 * scale;
+            ctx.beginPath();
+            ctx.arc(handPos.x, handPos.y, 20 * scale, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            // Knuckle lines
+            ctx.strokeStyle = '#8c5a3c';
+            ctx.lineWidth = 2.2 * scale;
+            for (let i = -1; i <= 1; i++) {
+                ctx.beginPath();
+                ctx.moveTo(handPos.x - 8 * scale, handPos.y + i * 6 * scale);
+                ctx.lineTo(handPos.x + 8 * scale, handPos.y + i * 6 * scale);
+                ctx.stroke();
+            }
+
+            ctx.restore();
+        }
+
+        function drawEffects() {
+            // Shockwaves
+            for (const s of state.shockwaves) {
+                ctx.save();
+                ctx.strokeStyle = s.color;
+                ctx.globalAlpha = Math.max(0, s.alpha);
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // Sparks, Sweat, Confetti
+            for (const p of state.particles) {
+                ctx.save();
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+
+        function render() {
+            const { cx, tableY, scale } = getArenaMetrics();
+            const handPos = getLockedHandPosition();
+
+            ctx.save();
+            // Apply Camera Shake
+            if (state.shake > 0.2) {
+                const sx = (Math.random() - 0.5) * state.shake * 1.4;
+                const sy = (Math.random() - 0.5) * state.shake * 1.4;
+                ctx.translate(sx, sy);
+            }
+
+            drawArenaBackground(cx, tableY, scale);
+            drawFighter(true, cx, tableY, scale, handPos);   // Player 1: Boy
+            drawFighter(false, cx, tableY, scale, handPos);  // Player 2: Girl
+            drawTableAndLockedHands(cx, tableY, scale, handPos);
+            drawEffects();
+
+            ctx.restore();
+        }
+
+        // =====================================================================
+        // 9. MAIN GAME LOOP
+        // =====================================================================
+        let lastTime = performance.now();
+        function gameLoop(now) {
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            update(dt);
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            resizeCanvas();
+            requestAnimationFrame(gameLoop);
+        };
+    })();
+    </script>
+</body>
+</html>
